@@ -6,6 +6,8 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
 // Add device-specific services used by the MyTraining.Shared project
 builder.Services.AddSingleton<IFormFactor, FormFactor>();
+// Di dalam Program.cs Web Client...
+builder.Services.AddSingleton<ICameraService, MyTraining.Web.Client.Services.WebCameraService>();
 
 builder.Services.AddHttpClient<ApiService>(client =>
 {

@@ -10,7 +10,6 @@
         public int DurationMinutes { get; set; } = 60;
         public decimal Price { get; set; } = 0;
 
-        // --- TAMBAHAN YANG MEMICU MIGRASI ---
         public string? CoverImageUrl { get; set; }
     }   
 }

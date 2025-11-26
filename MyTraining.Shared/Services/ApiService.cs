@@ -47,11 +47,17 @@ namespace MyTraining.Shared.Services
 
         public async Task<string?> UploadCourseImageAsync(IBrowserFile file, long maxFileSize = 1024 * 1024 * 5)
         {
+            using var stream = file.OpenReadStream(maxFileSize);
+            return await UploadStreamAsync(stream, file.Name);
+        }
+
+        public async Task<string?> UploadStreamAsync(Stream stream, string fileName)
+        {
             try
             {
                 using var content = new MultipartFormDataContent();
-                using var streamContent = new StreamContent(file.OpenReadStream(maxFileSize));
-                content.Add(streamContent, "file", file.Name);
+                using var streamContent = new StreamContent(stream);
+                content.Add(streamContent, "file", fileName);
 
                 var response = await _http.PostAsync("api/courses/upload", content);
                 if (!response.IsSuccessStatusCode) return null;
@@ -66,6 +72,7 @@ namespace MyTraining.Shared.Services
                 return null;
             }
         }
+
         private class UploadResult { public string? FilePath { get; set; } }
     }
 }

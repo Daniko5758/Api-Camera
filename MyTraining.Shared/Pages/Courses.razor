@@ -1,7 +1,9 @@
 ﻿@page "/courses"
 @inject ApiService Api
+@inject ICameraService CameraService
 @using MyTraining.Shared.Models
 @using MyTraining.Shared.Services
+@using Microsoft.AspNetCore.Components.Forms
 
 <h3>Courses</h3>
 
@@ -91,18 +93,32 @@ else
 
                 <div class="col-12 mb-3">
                     <label class="form-label">Cover Image</label>
-                    <InputFile OnChange="OnImageSelected" class="form-control" accept="image/png, image/jpeg" />
+                    <div class="d-flex gap-2">
+                        <div class="flex-grow-1">
+                            <InputFile OnChange="OnImageSelected" class="form-control" accept="image/png, image/jpeg" />
+                        </div>
+
+                        <button type="button" class="btn btn-primary" @onclick="TakePhoto">
+                            📷 Camera
+                        </button>
+                    </div>
+                    <small class="text-muted">Gunakan tombol Camera di Android/Windows App.</small>
                 </div>
+
                 @if (uploading)
                 {
-                    <div class="col-12 mb-3"><div class="spinner-border spinner-border-sm" role="status"></div> Uploading...</div>
+                    <div class="col-12 mb-3">
+                        <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+                        <span class="ms-2">Uploading image...</span>
+                    </div>
                 }
+
                 @if (!string.IsNullOrEmpty(currentCourse.CoverImageUrl))
                 {
                     <div class="col-12 mb-3">
                         <label>Image Preview:</label>
-                        <div>
-                            <img src="@(Api.BaseUrl.TrimEnd('/') + currentCourse.CoverImageUrl)" style="max-width: 200px;" />
+                        <div class="mt-2">
+                            <img src="@(Api.BaseUrl.TrimEnd('/') + currentCourse.CoverImageUrl)" style="max-width: 200px; border-radius: 5px; border: 1px solid #ddd;" />
                         </div>
                     </div>
                 }
@@ -110,7 +126,9 @@ else
         </div>
         <div class="card-footer text-end">
             <button class="btn btn-secondary me-2" @onclick="Cancel">Cancel</button>
-            <button class="btn btn-success" @onclick="Save" disabled="@uploading">@(!uploading ? "Save" : "Saving...")</button>
+            <button class="btn btn-success" @onclick="Save" disabled="@uploading">
+                @(!uploading ? "Save" : "Saving...")
+            </button>
         </div>
     </div>
 }
@@ -132,6 +150,7 @@ else
     async Task Load()
     {
         loading = true;
+        // Menggunakan ?? new() untuk menghindari null reference
         trainers = await Api.GetTrainers() ?? new();
         courses = await Api.GetCourses() ?? new();
         loading = false;
@@ -145,7 +164,13 @@ else
     }
 
     void New() { currentCourse = new Course(); editing = true; }
-    async Task Edit(int id) { var c = await Api.GetCourse(id); if (c != null) { currentCourse = c; editing = true; } }
+
+    async Task Edit(int id)
+    {
+        var c = await Api.GetCourse(id);
+        if (c != null) { currentCourse = c; editing = true; }
+    }
+
     async Task Save()
     {
         if (currentCourse.Id == 0) await Api.CreateCourse(currentCourse);
@@ -153,21 +178,71 @@ else
         editing = false;
         await Load();
     }
+
     void Cancel() => editing = false;
+
     async Task Delete(int id) { await Api.DeleteCourse(id); await Load(); }
 
+    // 1. Logika untuk Upload File Biasa (InputFile)
     private async Task OnImageSelected(InputFileChangeEventArgs e)
     {
         var file = e.File;
         if (file == null) return;
+
         uploading = true;
         StateHasChanged();
+
+        // Panggil metode ApiService yang menerima IBrowserFile
         var returnedImagePath = await Api.UploadCourseImageAsync(file);
+
         if (returnedImagePath != null)
         {
             currentCourse.CoverImageUrl = returnedImagePath;
         }
+
         uploading = false;
         StateHasChanged();
+    }
+
+    // 2. Logika untuk Kamera (MediaPicker)
+    // Ganti method TakePhoto yang lama dengan ini
+    private async Task TakePhoto()
+    {
+        try
+        {
+            // Panggil service (Interface) yang sudah kita buat
+            var result = await CameraService.TakePhotoAsync();
+
+            if (result != null && result.Stream != null)
+            {
+                uploading = true;
+                StateHasChanged();
+
+                // Gunakan stream dan filename dari result
+                var returnedImagePath = await Api.UploadStreamAsync(result.Stream, result.FileName);
+
+                if (returnedImagePath != null)
+                {
+                    currentCourse.CoverImageUrl = returnedImagePath;
+                }
+
+                // Penting: Dispose stream setelah upload selesai
+                result.Stream.Dispose();
+
+                uploading = false;
+                StateHasChanged();
+            }
+            else
+            {
+                Console.WriteLine("Camera cancelled or not supported.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Camera error: {ex.Message}");
+            uploading = false;
+            StateHasChanged();
+        }
+    }
     }
 }
